@@ -1,16 +1,16 @@
 #include <cerrno>
+#include <charconv>
 #include <cstddef>
 #include <exception>
 #include <iostream>
 
 #include <poll.h>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <variant>
 
 #include "server.hpp"
-#include "udp_session.hpp"
-#include "udp_socket.hpp"
 #include "command.hpp"
 
 namespace auth
@@ -41,50 +41,86 @@ UdpSession::Bytes string_to_bytes(std::string_view str)
     return bytes;
 }
 
-std::string process_command(std::string_view income)
+core::SessionId parse_session_id(std::string_view str)
+{
+    core::SessionId sessionId{};
+
+    const auto result =
+        std::from_chars(str.data(), str.data() + str.size(), sessionId);
+
+    if (result.ec != std::errc{} || result.ptr != str.data() + str.size())
+    {
+        throw std::invalid_argument("invalid session ID");
+    }
+
+    return sessionId;
+}
+
+std::string process_command(std::string_view income,
+    core::AuthManager& authManager)
 {
     std::string answer{"not implemented\n"};
+
     try
     {
         Command command{income};
-        const auto vargs = command.GetArgs();
+        const auto& vargs = command.GetArgs();
         if (std::holds_alternative<args::Login>(vargs))
         {
-            // TODO: обработайте команду login
-            [[maybe_unused]] const auto args = std::get<args::Login>(vargs);
+            const auto& args = std::get<args::Login>(vargs);
+
+            const auto sessionId =
+                authManager.Login(args.username, args.password);
+
+            answer = std::to_string(sessionId) + '\n';
         }
         else if (std::holds_alternative<args::Logout>(vargs))
         {
-            // TODO: обработайте команду logout
-            [[maybe_unused]] const auto args = std::get<args::Logout>(vargs);
+            const auto& args = std::get<args::Logout>(vargs);
+
+            const auto sessionId = parse_session_id(args.sessionId);
+
+            authManager.Logout(sessionId);
+
+            answer = "ok\n";
         }
         else if (std::holds_alternative<args::Adduser>(vargs))
         {
-            // TODO: обработайте команду adduser
-            [[maybe_unused]] const auto args = std::get<args::Adduser>(vargs);
+            const auto& args = std::get<args::Adduser>(vargs);
+
+            const auto sessionId = parse_session_id(args.sessionId);
+
+            authManager.AddUser(sessionId, args.username, args.password);
+
+            answer = "ok\n";
         }
         else if (std::holds_alternative<args::Deluser>(vargs))
         {
-            // TODO: обработайте команду deluser
-            [[maybe_unused]] const auto args = std::get<args::Deluser>(vargs);
+            const auto& args = std::get<args::Deluser>(vargs);
+
+            const auto sessionId = parse_session_id(args.sessionId);
+
+            authManager.DeleteUser(sessionId, args.username);
+
+            answer = "ok\n";
         }
     }
     catch (const std::exception& err)
     {
         answer = std::string("error: ") + err.what() + '\n';
     }
+
     return answer;
 }
 
 } // namespace
 
-Server::Server(std::string_view adminUsername,
-    [[maybe_unused]] std::string_view adminPassword, const int port,
-    const std::atomic<bool>& running)
+Server::Server(std::string_view adminUsername, std::string_view adminPassword,
+    const int port, const std::atomic<bool>& running)
     : running_(running), socket_(port), session_(socket_)
 {
-    // TODO: добавьте администратора с именем и паролем
-    // из параметров конструктора
+    authManager_.AddAdmin(adminUsername, adminPassword);
+
     std::cout << "Add administrator user '" << adminUsername << "/***'\n";
     std::cout << "Listening on port " << port << '\n';
 }
@@ -123,7 +159,7 @@ void Server::ProcessIncome()
     {
         const auto incomeRaw{session_.Receive()};
         const auto income{bytes_to_string(incomeRaw)};
-        const auto outcome{process_command(income)};
+        const auto outcome{process_command(income, authManager_)};
         auto outcomeRaw{string_to_bytes(outcome)};
         session_.Reply(outcomeRaw);
     }
