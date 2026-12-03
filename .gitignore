@@ -1,3 +1,6 @@
 build/
+cmake-build-debug/
+cmake-build-*/
 .cache/
+.idea/
 solution/solution.diff
