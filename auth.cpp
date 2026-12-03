@@ -8,9 +8,7 @@ namespace auth
 namespace core
 {
 
-void AuthManager::AddAdmin(
-    std::string_view username,
-    std::string_view password)
+void AuthManager::AddAdmin(std::string_view username, std::string_view password)
 {
     for (const auto& entry : users_)
     {
@@ -22,14 +20,10 @@ void AuthManager::AddAdmin(
         throw std::invalid_argument("user already exists");
 
 
-    users_.emplace(
-        std::string(username),
-        User{std::string(password), true}
-    );
+    users_.emplace(std::string(username), User{std::string(password), true});
 }
 
-SessionId AuthManager::Login(
-    std::string_view username,
+SessionId AuthManager::Login(std::string_view username,
     std::string_view password)
 {
     const auto userIt = users_.find(std::string(username));
@@ -48,10 +42,7 @@ SessionId AuthManager::Login(
 
     const SessionId sessionId = nextSessionId_;
 
-    sessions_.emplace(
-        sessionId,
-        Session{std::string(username)}
-    );
+    sessions_.emplace(sessionId, Session{std::string(username)});
 
     if (nextSessionId_ == std::numeric_limits<SessionId>::max())
         sessionIdExhausted_ = true;
@@ -92,9 +83,7 @@ void AuthManager::RequireAdmin(SessionId sessionId) const
         throw std::runtime_error("permission denied");
 }
 
-void AuthManager::AddUser(
-    SessionId sessionId,
-    std::string_view username,
+void AuthManager::AddUser(SessionId sessionId, std::string_view username,
     std::string_view password)
 {
     RequireAdmin(sessionId);
@@ -102,15 +91,10 @@ void AuthManager::AddUser(
     if (users_.find(std::string(username)) != users_.end())
         throw std::invalid_argument("user already exists");
 
-    users_.emplace(
-        std::string(username),
-        User{std::string(password), false}
-    );
+    users_.emplace(std::string(username), User{std::string(password), false});
 }
 
-void AuthManager::DeleteUser(
-    SessionId sessionId,
-    std::string_view username)
+void AuthManager::DeleteUser(SessionId sessionId, std::string_view username)
 {
     RequireAdmin(sessionId);
 
@@ -122,8 +106,7 @@ void AuthManager::DeleteUser(
     if (userIt->second.isAdmin)
         throw std::logic_error("cannot delete administrator");
 
-    for (auto sessionIt = sessions_.begin();
-        sessionIt != sessions_.end();)
+    for (auto sessionIt = sessions_.begin(); sessionIt != sessions_.end();)
     {
         if (sessionIt->second.username == username)
             sessionIt = sessions_.erase(sessionIt);

@@ -15,12 +15,8 @@ namespace server
 class Server
 {
 public:
-    Server(
-        std::string_view adminUsername,
-        std::string_view adminPassword,
-        int port,
-        const std::atomic<bool>& running
-    );
+    Server(std::string_view adminUsername, std::string_view adminPassword,
+        int port, const std::atomic<bool>& running);
 
     void Run();
 

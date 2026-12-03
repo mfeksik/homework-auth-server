@@ -45,14 +45,10 @@ core::SessionId parse_session_id(std::string_view str)
 {
     core::SessionId sessionId{};
 
-    const auto result = std::from_chars(
-        str.data(),
-        str.data() + str.size(),
-        sessionId
-    );
+    const auto result =
+        std::from_chars(str.data(), str.data() + str.size(), sessionId);
 
-    if (result.ec != std::errc{}
-        || result.ptr != str.data() + str.size())
+    if (result.ec != std::errc{} || result.ptr != str.data() + str.size())
     {
         throw std::invalid_argument("invalid session ID");
     }
@@ -60,8 +56,7 @@ core::SessionId parse_session_id(std::string_view str)
     return sessionId;
 }
 
-std::string process_command(
-    std::string_view income,
+std::string process_command(std::string_view income,
     core::AuthManager& authManager)
 {
     std::string answer{"not implemented\n"};
@@ -74,10 +69,8 @@ std::string process_command(
         {
             const auto& args = std::get<args::Login>(vargs);
 
-            const auto sessionId = authManager.Login(
-                args.username,
-                args.password
-            );
+            const auto sessionId =
+                authManager.Login(args.username, args.password);
 
             answer = std::to_string(sessionId) + '\n';
         }
@@ -97,11 +90,7 @@ std::string process_command(
 
             const auto sessionId = parse_session_id(args.sessionId);
 
-            authManager.AddUser(
-                sessionId,
-                args.username,
-                args.password
-            );
+            authManager.AddUser(sessionId, args.username, args.password);
 
             answer = "ok\n";
         }
@@ -111,10 +100,7 @@ std::string process_command(
 
             const auto sessionId = parse_session_id(args.sessionId);
 
-            authManager.DeleteUser(
-                sessionId,
-                args.username
-            );
+            authManager.DeleteUser(sessionId, args.username);
 
             answer = "ok\n";
         }
@@ -129,12 +115,9 @@ std::string process_command(
 
 } // namespace
 
-Server::Server(
-    std::string_view adminUsername,
-    std::string_view adminPassword,
-    const int port,
-    const std::atomic<bool>& running
-) : running_(running), socket_(port), session_(socket_)
+Server::Server(std::string_view adminUsername, std::string_view adminPassword,
+    const int port, const std::atomic<bool>& running)
+    : running_(running), socket_(port), session_(socket_)
 {
     authManager_.AddAdmin(adminUsername, adminPassword);
 
